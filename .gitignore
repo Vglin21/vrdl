@@ -7,3 +7,4 @@ CMakeLists.txt
 *.html
 *.wasm
 main.js
+test.js
