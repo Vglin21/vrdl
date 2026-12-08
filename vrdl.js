@@ -328,7 +328,7 @@ export class Vrdl {
      * @param {Uint32Array} pixels
      * @param {number} count 
      */
-    draw_pixel_buffer(pixels, count) {
+    draw_pixel_array(pixels, count) {
         if (!this.is_on()) throw new Error("VRDL: vrdl is not initialized");
         if (!(pixels instanceof Uint32Array)) throw new Error("VRDL: invalid pixel buffer");
         

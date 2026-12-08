@@ -379,7 +379,11 @@ EM_JS(void, vrdl_draw_pixels, (vrdl_color color, size_t count), {
     if (globalThis.vrdl) globalThis.vrdl.draw_pixels(color, count);
 });
 EM_JS(void, vrdl_draw_pixel_array, (vrdl_color *pixels, size_t count), {
-    if (globalThis.vrdl) globalThis.vrdl.draw_pixel_array(pixels, count);
+    if (globalThis.vrdl)
+        globalThis.vrdl.draw_pixel_array(
+            new Uint32Array(HEAPU32.buffer, pixels, count),
+            count
+    );
 });
 
 EM_JS(void, vrdl_set_window_title, (const char *title), { document.title = UTF8ToString(title); });
