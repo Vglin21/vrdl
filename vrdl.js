@@ -308,6 +308,39 @@ export class Vrdl {
             }
         } else throw new Error("VRDL: vrdl is not initialized");
     }
+    /**
+     * @param {number} color 
+     * @param {number} count
+     */
+    draw_pixels(color, count) {
+        if (this.is_on()) {
+            while (count--) {
+                this.pixels[this.beam++] = color;
+                if (this.beam >= this.image_area) {
+                    this.beam -= this.image_area;
+                    if (this.accum >= this.time_step)
+                        this.accum -= this.time_step;
+                }
+            }
+        } else throw new Error("VRDL: vrdl is not initialized");
+    }
+    /**
+     * @param {Uint32Array} pixels
+     * @param {number} count 
+     */
+    draw_pixel_buffer(pixels, count) {
+        if (!this.is_on()) throw new Error("VRDL: vrdl is not initialized");
+        if (!(pixels instanceof Uint32Array)) throw new Error("VRDL: invalid pixel buffer");
+        
+        for (let i = 0; i < count; ++i) {
+            this.pixels[this.beam++] = pixels[i];
+            if (this.beam >= this.image_area) {
+                this.beam -= this.image_area;
+                if (this.accum >= this.time_step)
+                    this.accum -= this.time_step;
+            }
+        }
+    }
 
     /**
      * @param {number} fps
@@ -335,6 +368,13 @@ export class Vrdl {
 
     get_fps() { return this.fps; }
     get_aspect_ratio() { return this.aspect_ratio; }
+    get_resolution_width() { return this.vp_w; }
+    get_resolution_height() { return this.vp_h; }
+    get_hblank() { return this.image_w - this.vp_w; }
+    get_vblank() { return this.image_h - this.vp_h; }
+    get_display_type() { return this.display_type; }
+    get_pixel_buffer() { return this.pixels; }
+    get_beam() { return this.beam; }
 
     update() {
         this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);

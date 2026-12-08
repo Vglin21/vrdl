@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 
 #ifndef VRDL_DEFAULT_WINDOW_TITLE
     #define VRDL_DEFAULT_WINDOW_TITLE "VRDL"
@@ -159,6 +160,10 @@ typedef enum {
     VRDL_DISPLAY_TYPE_LCD = 2
 } vrdl_display_type;
 
+typedef struct SDL_Window SDL_Window;
+typedef struct SDL_Renderer SDL_Renderer;
+typedef struct SDL_Texture SDL_Texture;
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -177,6 +182,8 @@ extern bool vrdl_is_resizable(void);
 extern bool vrdl_is_fullscreen(void);
 
 extern void vrdl_draw_pixel(vrdl_color color);
+extern void vrdl_draw_pixels(vrdl_color color, size_t count);
+extern void vrdl_draw_pixel_array(vrdl_color *pixels, size_t count);
 
 extern void vrdl_set_window_title(const char *title);
 extern void vrdl_set_window_size(int width, int height);
@@ -193,6 +200,16 @@ extern int vrdl_get_window_x(void);
 extern int vrdl_get_window_y(void);
 extern double vrdl_get_fps(void);
 extern double vrdl_get_aspect_ratio(void);
+extern uint32_t vrdl_get_resolution_width(void);
+extern uint32_t vrdl_get_resolution_height(void);
+extern uint32_t vrdl_get_hblank(void);
+extern uint32_t vrdl_get_vblank(void);
+extern vrdl_display_type vrdl_get_display_type(void);
+extern vrdl_color *vrdl_get_pixel_buffer(void);
+extern uint32_t vrdl_get_beam(void);
+extern SDL_Window *vrdl_get_sdl_window(void);
+extern SDL_Renderer *vrdl_get_sdl_renderer(void);
+extern SDL_Texture *vrdl_get_sdl_texture(void);
 
 extern void vrdl_update(void);
 #ifdef __cplusplus
@@ -358,6 +375,12 @@ EM_JS(bool, vrdl_is_fullscreen, (void), {
 EM_JS(void, vrdl_draw_pixel, (vrdl_color color), {
     if (globalThis.vrdl) globalThis.vrdl.draw_pixel(color);
 });
+EM_JS(void, vrdl_draw_pixels, (vrdl_color color, size_t count), {
+    if (globalThis.vrdl) globalThis.vrdl.draw_pixels(color, count);
+});
+EM_JS(void, vrdl_draw_pixel_array, (vrdl_color *pixels, size_t count), {
+    if (globalThis.vrdl) globalThis.vrdl.draw_pixel_array(pixels, count);
+});
 
 EM_JS(void, vrdl_set_window_title, (const char *title), { document.title = UTF8ToString(title); });
 EM_JS(void, vrdl_set_window_size, (int width, int height), {});
@@ -373,7 +396,7 @@ EM_JS(void, vrdl_set_fullscreen, (bool fullscreen), {
     if (globalThis.vrdl) globalThis.vrdl.set_fullscreen(fullscreen);
 });
 
-EM_JS(const char*, vrdl_get_window_title, (void), { return document.title; });
+EM_JS(const char*, vrdl_get_window_title, (void), { return stringToNewUTF8(document.title); });
 EM_JS(int, vrdl_get_window_width, (void), {
     if (globalThis.vrdl && globalThis.vrdl.is_on())
         return globalThis.vrdl.canvas.width;
@@ -394,6 +417,37 @@ EM_JS(double, vrdl_get_aspect_ratio, (void), {
     if (globalThis.vrdl) return globalThis.vrdl.get_aspect_ratio();
     else return 0.0;
 });
+EM_JS(uint32_t, vrdl_get_resolution_width, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_resolution_width();
+    else return 0;
+});
+EM_JS(uint32_t, vrdl_get_resolution_height, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_resolution_height();
+    else return 0;
+});
+EM_JS(uint32_t, vrdl_get_hblank, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_hblank();
+    else return 0;
+});
+EM_JS(uint32_t, vrdl_get_vblank, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_vblank();
+    else return 0;
+});
+EM_JS(vrdl_display_type, vrdl_get_display_type, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_display_type();
+    else return 0;
+});
+EM_JS(vrdl_color*, vrdl_get_pixel_buffer, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_pixel_buffer();
+    else return null;
+});
+EM_JS(uint32_t, vrdl_get_beam, (void), {
+    if (globalThis.vrdl) return globalThis.vrdl.get_beam();
+    else return 0;
+});
+EM_JS(SDL_Window*, vrdl_get_sdl_window, (void), { return null; });
+EM_JS(SDL_Renderer*, vrdl_get_sdl_renderer, (void), { return null; });
+EM_JS(SDL_Texture*, vrdl_get_sdl_texture, (void), { return null; });
 
 EM_JS(void, vrdl_update, (void), {
     if (globalThis.vrdl) globalThis.vrdl.update();
@@ -576,6 +630,30 @@ void vrdl_draw_pixel(vrdl_color color) {
         }
     }
 }
+void vrdl_draw_pixels(vrdl_color color, size_t count) {
+    if (_vrdl.pixels) {
+        while (count--) {
+            _vrdl.pixels[_vrdl.beam++] = color;
+            if (_vrdl.beam >= _vrdl.image_area) {
+                _vrdl.beam -= _vrdl.image_area;
+                if (_vrdl.accum >= _vrdl.time_step)
+                    _vrdl.accum -= _vrdl.time_step;
+            }
+        }
+    }
+}
+void vrdl_draw_pixel_array(vrdl_color *pixels, size_t count) {
+    if (_vrdl.pixels && pixels) {
+        for (size_t i = 0; i < count; ++i) {
+            _vrdl.pixels[_vrdl.beam++] = pixels[i];
+            if (_vrdl.beam >= _vrdl.image_area) {
+                _vrdl.beam -= _vrdl.image_area;
+                if (_vrdl.accum >= _vrdl.time_step)
+                    _vrdl.accum -= _vrdl.time_step;
+            }
+        }
+    }
+}
 
 void vrdl_set_window_title(const char *title) {
     if (vrdl_is_on()) SDL_SetWindowTitle(_vrdl.disp, title);
@@ -632,6 +710,16 @@ int vrdl_get_window_y(void) {
 }
 double vrdl_get_fps(void) { return _vrdl.fps; }
 double vrdl_get_aspect_ratio(void) { return _vrdl.aspect_ratio; }
+uint32_t vrdl_get_resolution_width(void) { return _vrdl.vp.w; }
+uint32_t vrdl_get_resolution_height(void)  { return _vrdl.vp.h; }
+uint32_t vrdl_get_hblank(void) { return _vrdl.image_rect.w - _vrdl.vp.w; }
+uint32_t vrdl_get_vblank(void) { return _vrdl.image_rect.h - _vrdl.vp.h; }
+vrdl_display_type vrdl_get_display_type(void) { return _vrdl.type; }
+vrdl_color *vrdl_get_pixel_buffer(void) { return _vrdl.pixels; }
+uint32_t vrdl_get_beam(void) { return _vrdl.beam; }
+SDL_Window *vrdl_get_sdl_window(void) { return _vrdl.disp; }
+SDL_Renderer *vrdl_get_sdl_renderer(void) { return _vrdl.render; }
+SDL_Texture *vrdl_get_sdl_texture(void) { return _vrdl.image; }
 
 void vrdl_update(void) {
     if (!vrdl_is_on()) return;
